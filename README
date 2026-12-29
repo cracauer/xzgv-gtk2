@@ -61,11 +61,11 @@ GTK+ 2.x and gdk-pixbuf. It's separate from the `official' GTK+ 2 port
 in xzgv 0.9 and later, which dropped some features this one keeps (such
 as the brightness, contrast, and gamma controls).
 
-So far this port has only been tested on macOS, with the native (Quartz)
-version of GTK+ 2. It has NOT been tested on Linux or with X11. It's
-meant to work there, but things which depend on the window manager
-(fullscreen, minimising, and keyboard focus) are the most likely to have
-problems.
+This port was developed and tested mostly on macOS, with the native
+(Quartz) version of GTK+ 2. It also works on Linux and FreeBSD with X11,
+but has had less testing there. Things which depend on the window
+manager (fullscreen, minimising, and keyboard focus) are the most likely
+to have problems.
 
 If you run an X11 build of xzgv on another machine and display it on a
 Mac (e.g. with `ssh -X'), fullscreen doesn't cover the Mac's menu bar.
