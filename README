@@ -67,6 +67,15 @@ meant to work there, but things which depend on the window manager
 (fullscreen, minimising, and keyboard focus) are the most likely to have
 problems.
 
+If you run an X11 build of xzgv on another machine and display it on a
+Mac (e.g. with `ssh -X'), fullscreen doesn't cover the Mac's menu bar.
+That's a limit of XQuartz, the Mac's X server, and not something xzgv
+can fix: in its normal mode XQuartz leaves the menu bar out of the
+screen size it reports, and Mac OS always draws the menu bar on top of X
+windows. The `Full-screen mode' option in XQuartz's settings may help
+(this hasn't been tested with xzgv). A native Mac (Quartz) build of xzgv
+does cover the menu bar.
+
 
 Contacting me
 -------------
