@@ -15,6 +15,9 @@ PKGS=gtk+-2.0 gdk-pixbuf-2.0 libjpeg libpng libtiff-4 zlib
 CFLAGS+=`$(PKG_CONFIG) --cflags $(PKGS)`
 LIBS=`$(PKG_CONFIG) --libs $(PKGS)` -lm
 
+# main.c needs this for the native Mac OS X version of GTK+ (only).
+LIBS+=`test "$$($(PKG_CONFIG) --variable=target gtk+-2.0)" != quartz || echo -lobjc`
+
 # `all' makes install-info too, as it's a bit weird to have something
 # compile when you do `make install'. :-)
 # (It would also be weird to have it made by the `doc' Makefile, IMHO.)

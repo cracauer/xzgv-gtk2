@@ -36,6 +36,9 @@
 
 #include <gtk/gtk.h>
 #include <gdk/gdkkeysyms.h>
+#ifdef GDK_WINDOWING_QUARTZ
+#include <objc/message.h>
+#endif
 
 #undef INTERP_MMX
 
@@ -87,7 +90,7 @@
 /* GTK+ border width in scrolled window (not counting scrollbars).
  * very kludgey, but needed for calculating size to zoom to.
  */
-#define SW_BORDER_WIDTH		4
+#define SW_BORDER_WIDTH		(viewer_bare?0:4)
 
 /* maximum no. of `past positions' in dirs to save.
  * if it runs out of space the oldest entries are lost.
@@ -121,7 +124,7 @@ GtkWidget *drawing_area,*align,*sw_for_pic;
 GtkWidget *clist,*statusbar,*sw_for_clist;
 GtkWidget *selector_menu,*viewer_menu;
 GtkWidget *zoom_widget;		/* widget for zoom opt on menu */
-GtkWidget *pane;
+GtkWidget *pane,*vboxl;
 guint sel_id;			/* selector id for statusbar messages */
 guint tn_id;			/* `thumbnail' id for statusbar messages */
 
@@ -165,6 +168,7 @@ guint viewer_expose_id;		/* id of viewer_expose() handler */
 int ignore_selector_input=0;	/* awkward but necessary, for blocking input */
 int hide_saved_pos;		/* saved pane-split pos for auto-hide */
 int hidden=0;			/* selector hidden if true */
+int viewer_bare=0;		/* if true, viewer has the window to itself */
 int orient_current_state=0;	/* current picture orientation state */
 int jpeg_exif_orient=0;		/* orientation from Exif tag, for some JPEGs */
 
@@ -240,6 +244,10 @@ void set_title(int include_dir);
 void set_window_pos_and_size(void);
 
 
+
+
+int fix_viewer_borders(void);
+void cb_fullscreen(void);
 
 
 void swap_xyscaling(void)
@@ -682,6 +690,7 @@ if(hidden)
   {
   gtk_paned_set_position(GTK_PANED(pane),hide_saved_pos);
   hidden=0;
+  fix_viewer_borders();
   }
 
 GTK_WIDGET_SET_FLAGS(clist,GTK_CAN_FOCUS);
@@ -703,6 +712,7 @@ if(hidden)
   {
   gtk_paned_set_position(GTK_PANED(pane),hide_saved_pos);
   hidden=0;
+  fix_viewer_borders();
   }
 else
   {
@@ -710,12 +720,157 @@ else
   hide_saved_pos=sw_for_clist->allocation.width;
   gtk_paned_set_position(GTK_PANED(pane),1);
   hidden=1;
+  fix_viewer_borders();
   }
 
 /* XXX kludge: make sure pic is fixed in zoom mode */
 pic_win_resized(NULL,NULL);
 
 RECURSE_PROTECT_END;
+}
+
+
+/* When running fullscreen with the selector hidden, there should be nothing
+ * but the picture, so lose the pane splitter and the border around the
+ * viewer. This must be called after changing `hidden' or `fullscreen'.
+ * Returns true if it changed anything.
+ */
+int fix_viewer_borders(void)
+{
+int bare=(fullscreen && hidden);
+
+/* the selector can't keep the keyboard focus if it's really hidden, so
+ * give it to the viewer. If there's no picture there we can't do that.
+ */
+if(bare && GTK_WINDOW(mainwin)->focus_widget==clist)
+  {
+  if(!theimage || pic_is_logo)
+    bare=0;
+  else
+    {
+    gtk_widget_grab_focus(drawing_area);
+    GTK_WIDGET_UNSET_FLAGS(clist,GTK_CAN_FOCUS);
+    }
+  }
+
+if(bare==viewer_bare) return(0);
+viewer_bare=bare;
+
+/* the splitter is only there if both sides are visible */
+if(bare)
+  gtk_widget_hide(vboxl);
+else
+  gtk_widget_show(vboxl);
+
+gtk_viewport_set_shadow_type(GTK_VIEWPORT(align->parent),
+                             bare?GTK_SHADOW_NONE:GTK_SHADOW_IN);
+
+/* make sure pic is fixed in zoom mode */
+pic_win_resized(NULL,NULL);
+
+return(1);
+}
+
+
+#ifdef GDK_WINDOWING_QUARTZ
+/* Mac OS X has its own fullscreen mode, entered with the green button on the
+ * title bar. GTK+ doesn't know about it, and trying to use GTK+'s fullscreen
+ * mode while in it is fatal, so we have to talk to the NSWindow directly.
+ */
+extern void *gdk_quartz_window_get_nswindow(GdkWindow *window);
+
+#define MAC_STYLE_FULLSCREEN	(1UL<<14)   /* NSWindowStyleMaskFullScreen */
+
+int in_mac_fullscreen(void)
+{
+void *nswin;
+
+if(!mainwin || !mainwin->window ||
+   (nswin=gdk_quartz_window_get_nswindow(mainwin->window))==NULL)
+  return(0);
+
+return((((unsigned long (*)(void *,SEL))objc_msgSend)
+        (nswin,sel_registerName("styleMask"))&MAC_STYLE_FULLSCREEN)!=0);
+}
+
+
+void leave_mac_fullscreen(void)
+{
+((void (*)(void *,SEL,void *))objc_msgSend)
+  (gdk_quartz_window_get_nswindow(mainwin->window),
+   sel_registerName("toggleFullScreen:"),NULL);
+}
+#endif	/* GDK_WINDOWING_QUARTZ */
+
+
+/* set main window to match `fullscreen' */
+void set_fullscreen_state(void)
+{
+#ifndef GDK_WINDOWING_QUARTZ
+/* no window frame, for any window manager which ignores the other bit.
+ * (On Mac OS X there's no need, and it confuses things.)
+ */
+gtk_window_set_decorated(GTK_WINDOW(mainwin),!fullscreen);
+#endif
+
+if(fullscreen)
+  gtk_window_fullscreen(GTK_WINDOW(mainwin));
+else
+  gtk_window_unfullscreen(GTK_WINDOW(mainwin));
+}
+
+
+/* this is a toggle */
+void cb_fullscreen(void)
+{
+#ifdef GDK_WINDOWING_QUARTZ
+if(in_mac_fullscreen())
+  {
+  leave_mac_fullscreen();	/* cb_configure() will notice when it's done */
+  return;
+  }
+#endif
+
+fullscreen=!fullscreen;
+set_fullscreen_state();
+fix_viewer_borders();
+}
+
+
+/* the window manager may have its own way to enter/leave fullscreen */
+gboolean cb_window_state(GtkWidget *widget,GdkEventWindowState *event,
+                         gpointer data)
+{
+int now=((event->new_window_state&GDK_WINDOW_STATE_FULLSCREEN)!=0);
+
+if((event->changed_mask&GDK_WINDOW_STATE_FULLSCREEN) && now!=fullscreen)
+  {
+  fullscreen=now;
+#ifndef GDK_WINDOWING_QUARTZ
+  gtk_window_set_decorated(GTK_WINDOW(mainwin),!fullscreen);
+#endif
+  fix_viewer_borders();
+  }
+
+return(FALSE);
+}
+
+
+gint cb_configure(GtkWidget *widget,GdkEventConfigure *event)
+{
+#ifdef GDK_WINDOWING_QUARTZ
+/* notice if Mac OS X's own fullscreen mode was entered or left */
+static int was_mac_fullscreen=0;
+int now=in_mac_fullscreen();
+
+if(now!=was_mac_fullscreen)
+  {
+  was_mac_fullscreen=fullscreen=now;
+  fix_viewer_borders();
+  }
+#endif
+
+return(pic_win_resized(widget,event));
 }
 
 
@@ -1266,6 +1421,17 @@ gint mainwin_key_press(GtkWidget *widget,GdkEventKey *event)
 {
 GtkWidget *focus=GTK_WINDOW(widget)->focus_widget;
 
+/* F11 is in the menus too, but often gets grabbed by the Mac's own
+ * `show desktop', so allow alt-return as well.
+ */
+if(event->keyval==GDK_F11 ||
+   ((event->keyval==GDK_Return || event->keyval==GDK_KP_Enter) &&
+    (event->state&GDK_MOD1_MASK)))
+  {
+  cb_fullscreen();
+  return(TRUE);
+  }
+
 if(focus && focus!=widget && GTK_WIDGET_IS_SENSITIVE(focus) &&
    gtk_widget_event(focus,(GdkEvent *)event))
   return(TRUE);
@@ -1296,6 +1462,11 @@ int step=20;
 if(event->state&GDK_CONTROL_MASK)
   step=5;
 
+/* there's no splitter to move if viewer has the whole screen */
+if(viewer_bare && (event->keyval==GDK_bracketleft ||
+                   event->keyval==GDK_bracketright))
+  return(TRUE);
+
 switch(event->keyval)
   {
   case GDK_bracketleft:		/* [ */
@@ -1323,9 +1494,10 @@ switch(event->keyval)
     return(TRUE);
   
   case GDK_asciitilde:		/* ~ */
-    if(pos!=default_sel_width)
+    if(pos!=default_sel_width || hidden)
       {
       hidden=0;				/* also treat as unhide */
+      fix_viewer_borders();
       gtk_paned_set_position(GTK_PANED(pane),default_sel_width);
       pic_win_resized(NULL,NULL);	/* XXX kludge for zoom mode */
       }
@@ -2540,6 +2712,7 @@ if(!auto_hide && hidden)
   /* restore selector to most-recently-saved size (or default) */
   gtk_paned_set_position(GTK_PANED(pane),hide_saved_pos);
   hidden=0;
+  fix_viewer_borders();
   pic_win_resized(NULL,NULL);	/* XXX kludge for zoom mode */
   }
 
@@ -3925,6 +4098,7 @@ int orient_lastpicexit_state=0;
 int old_selection=current_selection;
 FILE *test;
 static int in_routine=0;
+int borders_changed;
 
 /* guard against recursion (from GTK+ updates) */
 if(in_routine) return;
@@ -4087,11 +4261,18 @@ else
   xscaling=xsav; yscaling=ysav;
   }
 
+/* first pic loaded from cmdline may need this */
+borders_changed=fix_viewer_borders();
+
 /* don't pointlessly render a zoomed copy if we're just about to resize
  * it due to auto-hide!
  */
 if(!zoom || !auto_hide || hidden)
   render_pixmap(1);
+
+/* that may have used the old size, and ignores any resize while running */
+if(borders_changed)
+  pic_win_resized(NULL,NULL);
 
 /* only now can we safely free the old image (any old pixmap
  * will now no longer be onscreen).
@@ -4121,24 +4302,15 @@ in_nextprev=in_routine=0;
 
 void set_window_pos_and_size(void)
 {
+/* this is also what we go back to on leaving fullscreen */
+if((mainwin_flags&GEOM_BITS_X_SET) &&
+   (mainwin_flags&GEOM_BITS_Y_SET))
+  gtk_window_move(GTK_WINDOW(mainwin),mainwin_x,mainwin_y);
+/* we always have width/height set */
+gtk_window_set_default_size(GTK_WINDOW(mainwin),mainwin_w,mainwin_h);
+
 if(fullscreen)
-  {
-  /* go to top-left and use full screen */
-  gtk_window_move(GTK_WINDOW(mainwin),0,0);
-  gtk_window_set_default_size(GTK_WINDOW(mainwin),
-                              gdk_screen_width(),gdk_screen_height());
-  /* no window frame, for any window manager which ignores the next bit */
-  gtk_window_set_decorated(GTK_WINDOW(mainwin),FALSE);
-  gtk_window_fullscreen(GTK_WINDOW(mainwin));
-  }
-else	/* normal */
-  {
-  if((mainwin_flags&GEOM_BITS_X_SET) &&
-     (mainwin_flags&GEOM_BITS_Y_SET))
-    gtk_window_move(GTK_WINDOW(mainwin),mainwin_x,mainwin_y);
-  /* we always have width/height set */
-  gtk_window_set_default_size(GTK_WINDOW(mainwin),mainwin_w,mainwin_h);
-  }
+  set_fullscreen_state();
 }
 
 
@@ -4157,7 +4329,6 @@ void init_window(void)
  *  |status bar        |                     |
  *  `----------------------------------------'
  */
-GtkWidget *vboxl;
 GtkWidget *clist_sw_ebox;
 GtkItemFactory *selector_menu_factory,*viewer_menu_factory;
 GdkPixmap *icon;
@@ -4220,6 +4391,8 @@ static GtkItemFactoryEntry selector_menu_items[]=
   {"/_Options/Thumb_nail Msgs",
    NULL,		toggle_tn_msgs,	1,     "<ToggleItem>"},
   {"/_Options/_Thin Rows", "v",		toggle_thin_rows, 1,   "<ToggleItem>"},
+  {"/_Options/sep1",	NULL,		NULL,		0,	"<Separator>"},
+  {"/_Options/_Full Screen","F11",	cb_fullscreen,	0,	NULL},
   {"/_Help",		NULL,		NULL,		0,	"<Branch>"},
   {"/_Help/_Contents",  "F1",		cb_help_contents,0,	NULL},
   {"/_Help/The _File Selector",NULL,	cb_help_selector,0,	NULL},
@@ -4268,6 +4441,7 @@ static GtkItemFactoryEntry viewer_menu_items[]=
   {"/_Window/_Hide Selector","<shift>z",cb_hide_selector,0,	NULL},
   /* I would normally write `minimise', but it looks a bit odd and the -ize
    * spelling is entrenched, so I'll live with it. :-) */
+  {"/_Window/_Full Screen","F11",	cb_fullscreen,	0,	NULL},
   {"/_Window/_Minimize",	"<control>z",	cb_iconify,	0,	NULL},
   {"/_Options",		NULL,		NULL,		0,	"<Branch>"},
   {"/_Options/_Zoom (fit to window)","z",toggle_zoom,	1,     "<ToggleItem>"},
@@ -4612,8 +4786,10 @@ g_signal_connect_after(
 
 g_signal_connect(G_OBJECT(mainwin),"key_press_event",
                  G_CALLBACK(mainwin_key_press),NULL);
+g_signal_connect(G_OBJECT(mainwin),"window_state_event",
+                   G_CALLBACK(cb_window_state),NULL);
 g_signal_connect(G_OBJECT(mainwin),"configure_event",
-                   G_CALLBACK(pic_win_resized),NULL);
+                   G_CALLBACK(cb_configure),NULL);
 /* this catches dragging across the pane splitter */
 g_signal_connect(G_OBJECT(mainwin),"motion_notify_event",
                    G_CALLBACK(viewer_motion),NULL);

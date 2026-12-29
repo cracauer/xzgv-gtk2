@@ -173,7 +173,9 @@ if any updates are needed.
 .RS
 Run fullscreen, using the entire screen for xzgv's window, without even
 any window-manager decorations (window frame, title bar, etc.) if
-possible.
+possible. When the selector is hidden the picture has the whole screen to
+itself. You can also switch this on and off while xzgv is running; see
+\fBFullscreen\fR.
 .PP
 .RE
 `\fB-G \fIval\fR\fR'
@@ -1935,6 +1937,27 @@ itself:
 .RS
 Minimize the xzgv window.
 .RE
+.PP
+.SH "FULLSCREEN"
+`\fBF11\fR'
+.RS
+.RE
+`\fBAlt-Return\fR'
+.RS
+.RE
+`\fBViewer menu, Window, Full Screen\fR'
+.RS
+.RE
+`\fBSelector menu, Options, Full Screen\fR'
+.RS
+Switch between fullscreen and a normal window. This works in both the
+viewer and the selector.
+.PP
+.RE
+If the selector is hidden (see \fBHiding the Selector\fR), there's nothing
+on the screen but the picture --- no window frame, borders, or splitter.
+(You do still get scrollbars if the picture doesn't fit; use zoom mode
+to avoid that.)
 .PP
 .SH "VIEWER OPTIONS"
 As with the selector, various options can be disabled/enabled which

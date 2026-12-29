@@ -346,7 +346,9 @@ if any updates are needed.
 @itemx --fullscreen
 Run fullscreen, using the entire screen for xzgv's window, without even
 any window-manager decorations (window frame, title bar, etc.) if
-possible.
+possible. When the selector is hidden the picture has the whole screen to
+itself. You can also switch this on and off while xzgv is running; see
+@ref{Fullscreen}.
 
 @item -G @var{val}
 @vindex gamma
@@ -1686,6 +1688,7 @@ similar help menu (@pxref{The Selector Menu}).
                                   a bigger share of the window.
 * Minimizing xzgv::             Hiding the window gives everything else
                                   a bigger share of the screen. :-)
+* Fullscreen::                  Using the entire screen for the picture.
 * Viewer Options::              The way the viewer works can be altered.
 @end menu
 
@@ -2406,7 +2409,7 @@ You can also hide or unhide the selector by middle-clicking on the
 viewer.
 
 
-@node  Minimizing xzgv, Viewer Options, Hiding the Selector, The Viewer
+@node  Minimizing xzgv, Fullscreen, Hiding the Selector, The Viewer
 @comment  node-name,  next,  previous,  up
 @section Minimizing xzgv
 
@@ -2432,7 +2435,32 @@ Minimize the xzgv window.
 @end table
 
 
-@node  Viewer Options,  , Minimizing xzgv, The Viewer
+@node  Fullscreen, Viewer Options, Minimizing xzgv, The Viewer
+@comment  node-name,  next,  previous,  up
+@section Fullscreen
+
+@cindex fullscreen, switching to and from
+
+@table @kbd
+@kindex F11
+@kindex Alt-Return
+@item F11
+@itemx Alt-Return
+@findex Viewer menu, Window, Full Screen
+@itemx Viewer menu, Window, Full Screen
+@findex Selector menu, Options, Full Screen
+@itemx Selector menu, Options, Full Screen
+Switch between fullscreen and a normal window. This works in both the
+viewer and the selector.
+@end table
+
+If the selector is hidden (@pxref{Hiding the Selector}), there's nothing
+on the screen but the picture --- no window frame, borders, or splitter.
+(You do still get scrollbars if the picture doesn't fit; use zoom mode
+to avoid that.)
+
+
+@node  Viewer Options,  , Fullscreen, The Viewer
 @comment  node-name,  next,  previous,  up
 @section Viewer Options
 

@@ -14,6 +14,13 @@ xzgv now uses GTK+ 2.x and gdk-pixbuf, rather than GTK+ 1.2 and Imlib
 If gdk-pixbuf can't read a file, ImageMagick is used if available.
 
 
+** New features
+
+F11 or Alt-Return now switches to and from fullscreen. When fullscreen
+with the selector hidden, the picture gets the entire screen, without
+any borders.
+
+
 ** Bugfixes
 
 Closing the window via the window manager now works with --show-tagged.
