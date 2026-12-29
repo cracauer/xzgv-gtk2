@@ -1,0 +1,11 @@
+*.o
+*~
+/src/xzgv
+/src/install-info
+/src/logoconv
+/src/logodata.h
+/src/rcfile_opt.h
+/src/rcfile_short.h
+/src/rcfile_var.h
+# old GTK+ 1 link command
+/src/linkme.kruemel
